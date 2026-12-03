@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+- **The coverage floor of the tests follows the measured value:** it goes from 90 to 93 percent, so a drop in the coverage of the tests is caught by the CI.
+
 ## [0.3.0] - Signed global stop release, safer soft reset and port sharing
 
 - **A shared port holds the G-code sender by default while the cell is not safe:** with `[port_sharing]` on, `hold_sender_when` is now `unsafe` unless the configuration says `never`: the lines of the sender get `error:9` while the E-STOP is pressed, the door is open, the cell is `SAFE_STOP` or `FAULT`, or the global stop is active. Real-time bytes always pass. A deployment that does not share the port is not affected.
