@@ -23,7 +23,6 @@ is the one place that imports a socket.io client, lazily.
 
 from __future__ import annotations
 
-import math
 import threading
 import time
 from dataclasses import dataclass, field
@@ -34,6 +33,7 @@ from hydra_umc_sdk.serial_link import RealtimeCommandResult, call_bool
 
 from .cell import CncSnapshot
 from .controller import ReadOnlyController, resume_refusal
+from hydra_umc_bridge_cnc.finite import is_finite
 
 # The only CNCjs `command` words this link ever emits. Anything else (gcode, unlock, homing, sleep, macro...) is a program or a
 # motion, and is not this bridge's to send.
@@ -62,7 +62,7 @@ def _number(value: object) -> float | None:
             value = float(value)
         except ValueError:
             return None
-    if isinstance(value, (int, float)) and math.isfinite(value):
+    if isinstance(value, (int, float)) and is_finite(value):
         return float(value)
     return None
 
@@ -125,7 +125,7 @@ class CncjsController(ReadOnlyController):
     ) -> None:
         if not isinstance(port, str) or not port:
             raise ValueError("port must be the name of the serial port CNCjs has open")
-        if not (isinstance(max_age_seconds, (int, float)) and math.isfinite(max_age_seconds) and max_age_seconds > 0):
+        if not (isinstance(max_age_seconds, (int, float)) and is_finite(max_age_seconds) and max_age_seconds > 0):
             raise ValueError("max_age_seconds must be a positive number")
         self._socket = socket
         self._port = port
