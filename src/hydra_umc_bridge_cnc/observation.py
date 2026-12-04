@@ -7,12 +7,12 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
 
 from hydra_umc_sdk.serial_link import parse_status_report
 
 from .cell import CncSnapshot
+from hydra_umc_bridge_cnc.finite import is_finite
 
 
 def _strict_bool(value: object, safe_default: bool) -> bool:
@@ -24,7 +24,7 @@ def _strict_bool(value: object, safe_default: bool) -> bool:
 def _finite_or_none(value: object) -> float | None:
     """A reported number, or None: a string, a bool, NaN or infinity is not a reading."""
 
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value):
         return None
     return float(value)
 

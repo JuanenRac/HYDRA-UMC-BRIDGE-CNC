@@ -25,7 +25,6 @@ The module is imported lazily by ``open_linuxcnc()``; everything else is written
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -34,6 +33,7 @@ from hydra_umc_sdk.serial_link import RealtimeCommandResult, call_bool
 
 from .cell import CncSnapshot
 from .controller import ReadOnlyController, resume_refusal
+from hydra_umc_bridge_cnc.finite import is_finite
 
 # The integer values of the constants of the linuxcnc module (linuxcnc.STATE_*, INTERP_*, AUTO_*, MODE_*). A real module
 # is asked for its own value first; these are used when it does not have the name and by the simulator.
@@ -64,7 +64,7 @@ def _constant(module: object, name: str) -> int:
 
 
 def _finite(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value):
         return None
     return float(value)
 
