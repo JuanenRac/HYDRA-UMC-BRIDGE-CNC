@@ -192,13 +192,40 @@ class ExtendedRealtimeTests(unittest.TestCase):
         self.address = self.mux.start()
         self.addCleanup(self.mux.close)
 
-    def test_the_extended_realtime_bytes_pass_at_once_even_when_the_gate_says_no(self) -> None:
+    def test_the_bytes_that_stop_or_slow_down_pass_at_once_even_when_the_gate_says_no(self) -> None:
         sender = socket.create_connection(self.address, timeout=2.0)
         self.addCleanup(sender.close)
         self.allowed = False
-        for byte in (0x84, 0x85, 0x90, 0x9E):
-            sender.sendall(bytes([byte]))
-        self.assertTrue(_wait(lambda: bytes(self.grbl.received) == bytes([0x84, 0x85, 0x90, 0x9E])), bytes(self.grbl.received))
+        passing = b"?!\x18\x84\x85\x92\x94\x97\x9b\x9d"
+        sender.sendall(passing)
+        self.assertTrue(_wait(lambda: bytes(self.grbl.received) == passing), bytes(self.grbl.received))
+        self.assertEqual(self.mux.held_realtime_bytes, 0)
+
+    def test_nothing_that_can_set_the_machine_moving_passes_while_the_gate_says_no(self) -> None:
+        sender = socket.create_connection(self.address, timeout=2.0)
+        self.addCleanup(sender.close)
+        self.allowed = False
+        moving = b"~\x80\x90\x91\x93\x95\x96\x99\x9a\x9c\x9e\xa0\xa1\xff"
+        sender.sendall(moving + b"!")
+        self.assertTrue(_wait(lambda: bytes(self.grbl.received) == b"!"), bytes(self.grbl.received))
+        self.assertEqual(self.mux.held_realtime_bytes, len(moving))
+        self.allowed = True
+        sender.sendall(b"~\x91")
+        self.assertTrue(_wait(lambda: bytes(self.grbl.received) == b"!~\x91"), bytes(self.grbl.received))
+
+    def test_the_sender_cannot_resume_a_held_program_while_the_cell_is_unsafe(self) -> None:
+        sender = socket.create_connection(self.address, timeout=2.0)
+        self.addCleanup(sender.close)
+        self.assertTrue(_wait(lambda: self.mux.sender_connected))
+        sender.sendall(b"G1 X10 F100\n")
+        _read_until(sender, b"ok")
+        self.grbl.start_program()
+        sender.sendall(b"!")
+        self.assertTrue(_wait(lambda: self.grbl.state == "Hold"))
+        self.allowed = False
+        sender.sendall(b"~")
+        self.assertTrue(_wait(lambda: self.mux.held_realtime_bytes == 1))
+        self.assertEqual(self.grbl.state, "Hold")
 
     def test_a_jog_cancel_in_the_middle_of_a_line_is_not_held_with_the_line(self) -> None:
         sender = socket.create_connection(self.address, timeout=2.0)
@@ -219,7 +246,7 @@ class SenderGateTests(unittest.TestCase):
         self.address = self.mux.start()
         self.addCleanup(self.mux.close)
 
-    def test_a_line_is_held_while_the_gate_says_no_and_realtime_bytes_still_pass(self) -> None:
+    def test_a_line_is_held_while_the_gate_says_no_and_a_feed_hold_still_passes(self) -> None:
         sender = socket.create_connection(self.address, timeout=2.0)
         self.addCleanup(sender.close)
         self.allowed = False

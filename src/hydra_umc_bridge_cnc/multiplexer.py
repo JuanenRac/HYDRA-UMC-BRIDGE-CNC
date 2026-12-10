@@ -18,15 +18,19 @@ What goes where:
 * everything the controller writes goes to the sender as it came, and every complete line of it is also kept for the
   bridge (its status queries read from there);
 * everything the sender writes goes to the controller as it came: the multiplexer never rewrites, delays or inspects a
-  program (except the optional ``sender_allowed`` gate below and the real-time bytes, which it passes on at once);
+  program (except the optional ``sender_allowed`` gate below);
 * the bridge writes ONLY GRBL's own real-time bytes (``?`` ``!`` ``~`` and Ctrl-X). Anything else it tries to write is
   refused with a ``ValueError``: the bridge never streams a program, with or without a multiplexer. A real-time byte goes
   out at once, between two bytes of the sender, which is exactly what GRBL's real-time channel is for;
 * ``sender_allowed`` (optional) is asked before a non-real-time line of the sender is written. While it says no, that
   line is not written and the sender gets ``error:9`` (GRBL's "G-code locked out") so it does not wait for an ``ok``.
-  Real-time bytes of the sender are never held: whoever runs the machine can always stop it. A real-time byte is one of
-  ``? ! ~`` and Ctrl-X and every byte from 0x80 up, which GRBL 1.1 reads as an extended real-time command (door, jog
-  cancel, overrides, spindle stop) wherever it appears and never as part of a line.
+  The real-time bytes that ask, stop or slow down (``?`` ``!``, Ctrl-X, safety door 0x84, jog cancel 0x85 and the
+  overrides that only lower: feed 0x92 0x94, rapid 25 % 0x97, spindle speed 0x9B 0x9D) are never held: whoever runs the
+  machine can always stop it. While the gate says no, every other real-time byte is dropped, because it can set the
+  machine moving again: ``~`` (cycle start, which resumes a feed hold), the overrides that raise or reset a rate, the
+  spindle stop 0x9E and the coolant toggles (the second one switches back on) and any unknown byte from 0x80 up. A
+  real-time byte is one of ``? ! ~`` and Ctrl-X and every byte from 0x80 up, which GRBL 1.1 reads as an extended
+  real-time command wherever it appears and never as part of a line.
 
 The configuration is conservative: the multiplexer is OFF unless asked for, its front listens on the loopback address only,
 and a second sender is refused while one is connected. Nothing here has run against a real GRBL board; the tests run it
@@ -61,6 +65,9 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 5700
 REALTIME_BYTES = frozenset({0x3F, 0x21, 0x7E, 0x18})  # ? ! ~ Ctrl-X
 EXTENDED_REALTIME_FROM = 0x80  # GRBL 1.1: 0x80 and above are extended real-time commands, never part of a line
+# the real-time bytes of the sender that pass even while the gate says no: they ask, stop or only lower a rate
+# ? ! Ctrl-X, safety door, jog cancel, feed -10 % and -1 %, rapid 25 %, spindle speed -10 % and -1 %
+ALWAYS_PASSING_BYTES = frozenset({0x3F, 0x21, 0x18, 0x84, 0x85, 0x92, 0x94, 0x97, 0x9B, 0x9D})
 LOCKED_OUT_REPLY = b"error:9\r\n"
 MAX_BRIDGE_LINES = 256
 MAX_LINE_BYTES = 4096
@@ -161,6 +168,7 @@ class SerialMultiplexer:
         self._threads: list[threading.Thread] = []
         self._port_error: Exception | None = None
         self._held_lines = 0
+        self._held_realtime_bytes = 0
 
     # -- life cycle -------------------------------------------------------------------------------------------------
 
@@ -308,13 +316,21 @@ class SerialMultiplexer:
                 break
             for byte in data:
                 if byte in REALTIME_BYTES or byte >= EXTENDED_REALTIME_FROM:
-                    self._write_sender_bytes(bytes([byte]))
+                    self._write_sender_realtime(byte)
                     continue
                 pending.append(byte)
                 if byte == 0x0A or len(pending) >= MAX_LINE_BYTES:
                     self._write_sender_line(client, bytes(pending))
                     pending.clear()
         self._drop_sender(client)
+
+    def _write_sender_realtime(self, byte: int) -> None:
+        # a byte that stops is written without even asking the gate; a real-time byte has no answer, so a held one is only counted
+        if byte not in ALWAYS_PASSING_BYTES and self._sender_allowed is not None and not self._allowed():
+            with self._sender_lock:
+                self._held_realtime_bytes += 1
+            return
+        self._write_sender_bytes(bytes([byte]))
 
     def _write_sender_line(self, client: socket.socket, line: bytes) -> None:
         if self._sender_allowed is not None and not self._allowed():
@@ -332,6 +348,12 @@ class SerialMultiplexer:
         """How many lines of the sender were answered with error:9 because the gate said no."""
         with self._sender_lock:
             return self._held_lines
+
+    @property
+    def held_realtime_bytes(self) -> int:
+        """How many real-time bytes of the sender (resume, overrides) were dropped because the gate said no."""
+        with self._sender_lock:
+            return self._held_realtime_bytes
 
     def _allowed(self) -> bool:
         try:
