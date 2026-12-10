@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The README says which real-time bytes of a held G-code sender still pass.**
+
 - **A G-code sender on a shared port can no longer resume the machine while the cell is not safe:** only its lines were held, so its "resume" (`~`) and its overrides reached the controller with the door open or the cell in `SAFE_STOP`. While the gate says no, only the real-time bytes that ask, stop or lower a rate pass (`?`, `!`, Ctrl-X, safety door, jog cancel, the decreasing overrides); the rest are dropped. `hold_sender_when = "never"` lets everything through as before. Tests against the GRBL emulator.
 
 - **A number too large for a float is refused instead of failing with an overflow:** every check of a finite number now goes through one helper, and a test keeps `math.isfinite` from being called anywhere else in the package.

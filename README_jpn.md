@@ -179,7 +179,7 @@ flowchart LR
 | `HYDRA_MQTT_TLS_CA` | なし | ブローカーの証明書に署名した CA のファイル。接続は TLS になり、証明書が検証されます |
 | `HYDRA_MQTT_TLS` | オフ | `1` で TLS を有効にし、システムの信頼する CA で検証します |
 | `HYDRA_MQTT_TLS_CERT` / `HYDRA_MQTT_TLS_KEY` | なし | 相互 TLS を求めるブローカー用のクライアント証明書とその鍵。両方が必要です |
-| `[port_sharing] hold_sender_when` | `unsafe` | `unsafe` にすると、非常停止が押されている、ドアが開いている、セルが `SAFE_STOP` または `FAULT`、またはグローバル停止が有効な間、G-code 送信側の行に `error:9` を返します。リアルタイムバイトは常に通り、`cmd/status` には保留した行数 `held_sender_lines`（サービス開始以降）が付きます。設定ファイルでのみ指定できます。`never` はすべての行を通します |
+| `[port_sharing] hold_sender_when` | `unsafe` | `unsafe` にすると、非常停止が押されている、ドアが開いている、セルが `SAFE_STOP` または `FAULT`、またはグローバル停止が有効な間、G-code 送信側の行に `error:9` を返します。リアルタイムバイトは問い合わせ・停止・速度を下げるものだけが通り、`cmd/status` には保留した行数 `held_sender_lines`（サービス開始以降）が付きます。設定ファイルでのみ指定できます。`never` はすべての行を通します |
 | `[gate] reset_in_alarm` | `allow` | `gated` にすると、アラーム中のソフトリセットはセルが READY でグローバル停止がないときだけ送られ、保留した場合は応答に理由が付きます。機械が動作中または保持中のリセットは停止であり、保留されません。時間内に読めない状態でも遅延しません。実機のボードで Ctrl-X がどのアラームを解除するかは試していません。設定ファイルでのみ指定できます |
 
 コントローラー連携はコードで選びます。LinuxCNC や CNCjs には `CncMqttBridge` に `controller=` を渡し、それ以外ではブリッジが GRBL のシリアル接続を保持します。保持している間、G コード送信ソフトはそのポートを使えません（`docs/BRIDGE_GUIDE.md` の「One serial port」を参照）。
@@ -226,7 +226,7 @@ run_forever(bridge, host="192.168.0.180")   # connects to the broker and serves 
 | `test_broker_integration.py`, `broker_harness.py` | 7 | 空いているローカルポート上の実際の HYDRA-UMC-MQTT-BROKER に対する MQTT クライアントの試験：クライアント経由の指示、保持された状態と遺言、ブローカーが落ちて戻った後の復帰。Node.js、`paho-mqtt`、またはインストール済みのブローカー（`HYDRA_UMC_TEST_BROKER_DIR`、既定は隣のフォルダー）がなければ自動的にスキップされます |
 | `test_result_qos.py` | 4 | コマンドへの応答はすべて QoS 1 で発行されます（`cmd/<verb>/result`）。実際のブローカーに対しても試験します |
 | `test_reset_in_alarm.py` | 7 | セルが未準備またはグローバル停止中はアラームのリセットを保留し、準備ができれば通し、機械の動作中は保留しないこと、および設定の検査 |
-| `test_multiplexer.py`, `test_service.py` | - | 送信側の保留（その行には `error:9`、リアルタイムバイトは常に通過、保留した行数の計数）と、新しい設定の検査 |
+| `test_multiplexer.py`, `test_service.py` | - | 送信側の保留（その行には `error:9`、無害なリアルタイムバイトだけが通過、保留した行数の計数）と、新しい設定の検査 |
 
 CI は `HYDRA_UMC_CI=1 python tools/ci_validate.py` を実行し、マニフェスト、文書、8 つの README、図を検査し、SDK のチェックアウトを使ってテストを実行します。
 

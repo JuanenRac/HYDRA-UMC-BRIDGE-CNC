@@ -179,7 +179,7 @@ The library: `CncCellBridge`, `CncSnapshot`, `CncMqttBridge`, `spindle_gate_from
 | `HYDRA_MQTT_TLS_CA` | none | The CA file that signed the broker's certificate: the connection is TLS and the certificate is verified |
 | `HYDRA_MQTT_TLS` | off | `1` turns TLS on, verified against the system's trusted CAs |
 | `HYDRA_MQTT_TLS_CERT` / `HYDRA_MQTT_TLS_KEY` | none | The client certificate and its key for a broker that demands mutual TLS; both are needed |
-| `[port_sharing] hold_sender_when` | `unsafe` | `unsafe` answers the lines of a G-code sender with `error:9` while the E-STOP is pressed, the door is open, the cell is `SAFE_STOP` or `FAULT`, or the global stop is active; the real-time bytes always pass, and `cmd/status` then carries `held_sender_lines`, the number of lines held since the service started. Set only in the configuration file. `never` lets every line through |
+| `[port_sharing] hold_sender_when` | `unsafe` | `unsafe` answers the lines of a G-code sender with `error:9` while the E-STOP is pressed, the door is open, the cell is `SAFE_STOP` or `FAULT`, or the global stop is active; of its real-time bytes only those that ask, stop or lower a rate pass, and `cmd/status` then carries `held_sender_lines`, the number of lines held since the service started. Set only in the configuration file. `never` lets every line through |
 | `[gate] reset_in_alarm` | `allow` | `gated` sends a soft reset of an alarm only with the cell READY and no global stop, and the answer says why it was held; a reset while the machine runs or holds is still a stop and is never held back, and a status that cannot be read in time does not delay it. Which alarms Ctrl-X clears on the real board is not tried. Set only in the configuration file |
 
 The controller link is chosen in code: pass `controller=` to `CncMqttBridge` for LinuxCNC or CNCjs, otherwise the bridge holds a GRBL serial connection. While it holds that port no G-code sender can use it (see `docs/BRIDGE_GUIDE.md`, "One serial port").
@@ -226,7 +226,7 @@ The user name, the password and the TLS files come from the `HYDRA_MQTT_*` varia
 | `test_broker_integration.py`, `broker_harness.py` | 7 | the MQTT client against a real HYDRA-UMC-MQTT-BROKER on a free local port: an order through the client, the retained state and last will, and the way back after the broker went down and up; it skips itself when Node.js, `paho-mqtt` or the installed broker (`HYDRA_UMC_TEST_BROKER_DIR`, by default the folder next to this one) are missing |
 | `test_result_qos.py` | 4 | every answer to a command is published at QoS 1 (`cmd/<verb>/result`), also against a real broker |
 | `test_reset_in_alarm.py` | 7 | the reset of an alarm held while the cell is not ready or during a global stop, let through when it is ready, never held while the machine runs, and the check of the setting |
-| `test_multiplexer.py`, `test_service.py` | - | the hold of the sender (`error:9` for its lines, the real-time bytes always passing, the count of held lines) and the checks of the new settings |
+| `test_multiplexer.py`, `test_service.py` | - | the hold of the sender (`error:9` for its lines, only the harmless real-time bytes passing, the count of held lines) and the checks of the new settings |
 
 The CI runs `HYDRA_UMC_CI=1 python tools/ci_validate.py`, which checks the manifest, the documents, the eight READMEs and the pictures, and runs the tests with an SDK checkout.
 
