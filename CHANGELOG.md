@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The configuration file now refuses an empty broker host or client id, fewer than one connection attempt, and a retry delay that is negative, not a number or infinite; before, they were accepted and failed only when the service tried to connect.
+
 ### Added
 
 - Deterministic tests for the limits and failures of the configuration access helpers (unreadable or uninspectable directories, unreadable file, group hand-over, missing group module, read errors with no permission cause); that module now has full line and branch coverage. The uninspectable-directory test no longer recurses through the patched stat call, so it passes on Linux and under any account.
