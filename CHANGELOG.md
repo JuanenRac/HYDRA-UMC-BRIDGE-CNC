@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Deterministic tests for the limits and failures of the configuration access helpers (unreadable or uninspectable directories, unreadable file, group hand-over, missing group module, read errors with no permission cause); that module now has full line and branch coverage.
+
 ### Changed
 
 - The name and e-mail of the author are now in the file headers.
