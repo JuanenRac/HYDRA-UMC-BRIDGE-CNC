@@ -36,14 +36,15 @@ class DiagnoseLimitsTests(unittest.TestCase):
         self.assertIn("cannot be entered", message)
 
     def test_a_directory_that_cannot_be_inspected_says_so(self):
-        real_stat = Path.stat
-
         def fake_stat(path, *args, **kwargs):
-            if path.is_dir() and path != self.file:
-                raise OSError("gone")
-            return real_stat(path, *args, **kwargs)
+            raise OSError("gone")
 
-        with mock.patch.object(config_access.os, "access", return_value=False), mock.patch.object(Path, "stat", fake_stat):
+        # every directory "exists" and cannot be entered, but none can be described: no real stat or permission is involved
+        with (
+            mock.patch.object(config_access.os, "access", return_value=False),
+            mock.patch.object(Path, "exists", return_value=True),
+            mock.patch.object(Path, "stat", fake_stat),
+        ):
             message = diagnose_access(str(self.file))
         self.assertIn("it cannot be inspected", message)
 

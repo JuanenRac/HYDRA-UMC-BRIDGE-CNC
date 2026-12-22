@@ -6,7 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
-- Deterministic tests for the limits and failures of the configuration access helpers (unreadable or uninspectable directories, unreadable file, group hand-over, missing group module, read errors with no permission cause); that module now has full line and branch coverage.
+- Deterministic tests for the limits and failures of the configuration access helpers (unreadable or uninspectable directories, unreadable file, group hand-over, missing group module, read errors with no permission cause); that module now has full line and branch coverage. The uninspectable-directory test no longer recurses through the patched stat call, so it passes on Linux and under any account.
 
 ### Changed
 
