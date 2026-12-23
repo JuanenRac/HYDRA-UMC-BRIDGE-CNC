@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 from collections.abc import Callable, Mapping
 
@@ -22,6 +23,7 @@ MIN_INTERVAL_S = 1.0
 MAX_INTERVAL_S = 3600.0
 
 _LOG = logging.getLogger(__name__)
+_PLAIN_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?\Z")
 
 
 def interval_from_environment(env: Mapping[str, str] | None = None) -> float:
@@ -29,10 +31,9 @@ def interval_from_environment(env: Mapping[str, str] | None = None) -> float:
     raw = (env if env is not None else os.environ).get(HEARTBEAT_ENVIRONMENT, "").strip()
     if not raw:
         return 0.0
-    try:
-        value = float(raw)
-    except ValueError:
+    if not _PLAIN_NUMBER.match(raw):  # float() alone would also take 1_0, digits of other scripts and 1e3
         return 0.0
+    value = float(raw)
     if not value > 0.0 or value != value or value == float("inf"):
         return 0.0
     return min(max(value, MIN_INTERVAL_S), MAX_INTERVAL_S)

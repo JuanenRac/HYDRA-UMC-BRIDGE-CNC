@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- The CNC state heartbeat interval (`HYDRA_UMC_CNC_HEARTBEAT_S`) is plain ASCII digits (`30`, `2.5`). `float()` also took `1_0`, digits of other scripts and `1e1`; those now leave the heartbeat off, like any other text that is not a number.
 - The configuration file now refuses an empty broker host or client id, fewer than one connection attempt, and a retry delay that is negative, not a number or infinite; before, they were accepted and failed only when the service tried to connect.
 
 ### Added

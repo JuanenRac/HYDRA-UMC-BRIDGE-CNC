@@ -31,6 +31,11 @@ class IntervalTests(unittest.TestCase):
         for raw in ("abc", "0", "-5", "nan", "inf", "-inf", "1,5"):
             self.assertEqual(interval_from_environment({HEARTBEAT_ENVIRONMENT: raw}), 0.0, raw)
 
+    def test_the_interval_is_plain_ascii_digits(self):
+        for raw in ("1_0", "\u0663\u0660", "\uff13\uff10", "1e1", "+30", "30.", ".5", "0x1e", "3 0"):
+            self.assertEqual(interval_from_environment({HEARTBEAT_ENVIRONMENT: raw}), 0.0, raw)
+        self.assertEqual(interval_from_environment({HEARTBEAT_ENVIRONMENT: " 45 "}), 45.0)
+
     def test_a_number_is_clamped_to_the_allowed_range(self):
         self.assertEqual(interval_from_environment({HEARTBEAT_ENVIRONMENT: "0.1"}), MIN_INTERVAL_S)
         self.assertEqual(interval_from_environment({HEARTBEAT_ENVIRONMENT: "30"}), 30.0)
