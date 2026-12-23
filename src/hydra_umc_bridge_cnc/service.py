@@ -187,6 +187,14 @@ def parse_config(data: dict) -> ServiceConfig:
     )
     if not 0 < mqtt.port <= 65535:
         raise ConfigError("mqtt.port must be 1 to 65535")
+    if not mqtt.host.strip():
+        raise ConfigError("mqtt.host must not be empty")
+    if not mqtt.client_id.strip():
+        raise ConfigError("mqtt.client_id must not be empty")
+    if mqtt.max_connect_attempts < 1:
+        raise ConfigError("mqtt.max_connect_attempts must be at least 1")
+    if not 0 <= mqtt.connect_retry_delay_seconds < 1e9:  # also false for nan
+        raise ConfigError("mqtt.connect_retry_delay_seconds must be zero or positive and finite")
 
     table = _table(data, "controller")
     _only(table, {"kind", "device", "baud", "timeout_seconds", "url"}, "controller")

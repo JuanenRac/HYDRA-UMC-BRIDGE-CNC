@@ -78,6 +78,27 @@ class ParseTests(unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "must be a int"):
             parse_config(with_(mqtt={"port": "1883"}))
 
+    def test_unusable_mqtt_connection_values_are_refused_by_name(self):
+        cases = [
+            ({"host": ""}, "mqtt.host"),
+            ({"host": "   "}, "mqtt.host"),
+            ({"client_id": ""}, "mqtt.client_id"),
+            ({"client_id": "  "}, "mqtt.client_id"),
+            ({"max_connect_attempts": 0}, "max_connect_attempts"),
+            ({"max_connect_attempts": -3}, "max_connect_attempts"),
+            ({"connect_retry_delay_seconds": -1.0}, "connect_retry_delay_seconds"),
+            ({"connect_retry_delay_seconds": float("nan")}, "connect_retry_delay_seconds"),
+            ({"connect_retry_delay_seconds": float("inf")}, "connect_retry_delay_seconds"),
+        ]
+        for mqtt, named in cases:
+            with self.subTest(mqtt=mqtt):
+                with self.assertRaisesRegex(ConfigError, named):
+                    parse_config(with_(mqtt=mqtt))
+
+    def test_a_zero_retry_delay_and_one_attempt_are_still_allowed(self):
+        config = parse_config(with_(mqtt={"connect_retry_delay_seconds": 0.0, "max_connect_attempts": 1}))
+        self.assertEqual((config.mqtt.max_connect_attempts, config.mqtt.connect_retry_delay_seconds), (1, 0.0))
+
     def test_port_sharing_rules(self):
         with self.assertRaisesRegex(ConfigError, "not the loopback"):
             parse_config(with_(port_sharing={"enabled": True, "host": "0.0.0.0"}))
