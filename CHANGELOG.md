@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.3] - Stricter configuration values and edge tests
+
 ### Fixed
 
 - The CNC state heartbeat interval (`HYDRA_UMC_CNC_HEARTBEAT_S`) is plain ASCII digits (`30`, `2.5`). `float()` also took `1_0`, digits of other scripts and `1e1`; those now leave the heartbeat off, like any other text that is not a number.
