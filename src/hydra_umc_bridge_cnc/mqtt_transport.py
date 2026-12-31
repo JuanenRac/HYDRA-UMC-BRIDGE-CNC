@@ -320,7 +320,7 @@ class CncMqttBridge:
         if suffix == "cmd/stop" and os.environ.get(STOP_ACTION_ENVIRONMENT, "").strip() == "soft_reset":
             action = "cmd/soft_reset"
         return [
-            replace(publish, topic=f"{TOPIC_PREFIX}{suffix}/result") if publish.topic == f"{TOPIC_PREFIX}{action}/result" else publish
+            MqttPublish(f"{TOPIC_PREFIX}{suffix}/result", publish.payload, publish.retain, publish.qos) if publish.topic == f"{TOPIC_PREFIX}{action}/result" else publish
             for publish in self._dispatch(action, payload)
         ]
 
