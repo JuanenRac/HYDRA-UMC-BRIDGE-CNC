@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.4] - Stop, pause and resume from the server act
+
 ### Changed
 
 - The README files in the eight languages state the current number of automated tests, 416.
