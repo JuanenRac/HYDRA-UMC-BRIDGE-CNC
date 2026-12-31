@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Repository structure: the number of automated tests shown in the tree and in the picture is the current one (419).
 ## [0.3.4] - Stop, pause and resume from the server act
 
 ### Changed

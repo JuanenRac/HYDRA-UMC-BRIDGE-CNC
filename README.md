@@ -279,7 +279,7 @@ HYDRA-UMC-BRIDGE-CNC/
 │   ├── mtconnect_publish.py       MTConnect observations and the read-only SHDR adapter
 │   ├── mqtt_transport.py          MQTT command and status transport
 │   └── config_access.py           configuration file location and access check
-├── tests/                         387 tests, with a hand-written GRBL emulator
+├── tests/                         419 tests, with a hand-written GRBL emulator
 ├── deploy/                        systemd unit and example configuration
 ├── docs/                          bridge guide, evidence boundary
 ├── tools/                         build and test runner, version bump, CI validator, README and picture generators and checks
