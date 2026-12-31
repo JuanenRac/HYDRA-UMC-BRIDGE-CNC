@@ -13,6 +13,10 @@ All notable changes to this project are documented here.
 
 - READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
 
+### Fixed
+
+- **The `stop`, `pause` and `resume` that the server sends now act:** `stop` and `pause` are a feed hold (`HYDRA_UMC_CNC_STOP_ACTION=soft_reset` turns `stop` into a soft reset), `resume` is the gated cycle start, and each is answered on its own result topic. Before, the bridge ignored them without an answer. Tested with fakes, never with a machine.
+
 ## [0.3.3] - Stricter configuration values and edge tests
 
 ### Fixed

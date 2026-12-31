@@ -33,6 +33,8 @@ Topic scheme (published under HYDRA-UMC-MQTT-BROKER's own
   hydra/bridges/cnc/availability             <- "online" / "offline", RETAINED (the broker publishes "offline" if this bridge dies)
   hydra/bridges/cnc/mtconnect                <- published, RETAINED, only when switched on (HYDRA_UMC_CNC_MTCONNECT=1): the same state as MTConnect observations (avail, execution, estop, door, spindle_speed, path_feedrate, system)
   hydra/bridges/cnc/cmd/status               -> (empty) refresh + publish state
+  hydra/bridges/cnc/cmd/stop                 -> (empty) the common stop: a feed hold (HYDRA_UMC_CNC_STOP_ACTION=soft_reset makes it a soft reset)
+  hydra/bridges/cnc/cmd/pause, cmd/resume    -> (empty) the common names of the feed hold and of the cycle start/resume
   hydra/bridges/cnc/cmd/feed_hold            -> (empty) real GRBL feed hold (the result says what the controller reported afterwards)
   hydra/bridges/cnc/cmd/soft_reset           -> (empty) real GRBL soft reset, a stop (see cmd/reset_rearm)
   hydra/bridges/cnc/cmd/reset_rearm          -> {"confirm": "REARM"} the reset that clears an alarm or a door, gated
@@ -81,7 +83,11 @@ IN_DOUBT_CONSULT_ENVIRONMENT = "HYDRA_UMC_CNC_IN_DOUBT_CONSULT"
 MAX_PAYLOAD_BYTES = 16 * 1024
 
 # Handled on their own lane: a stop must never wait behind a status query.
-STOP_VERBS = frozenset({"cmd/feed_hold", "cmd/soft_reset"})
+STOP_VERBS = frozenset({"cmd/feed_hold", "cmd/soft_reset", "cmd/stop", "cmd/pause"})
+
+# The names every bridge answers to (the server sends them), and what each one does here. `stop` can be changed with the variable below.
+STOP_ACTION_ENVIRONMENT = "HYDRA_UMC_CNC_STOP_ACTION"
+COMMON_VERBS = {"cmd/stop": "cmd/feed_hold", "cmd/pause": "cmd/feed_hold", "cmd/resume": "cmd/cycle_start_resume"}
 
 # What a payload of `cmd/reset_rearm` has to say: a reset that clears a latched state is never sent by an empty or a stray message.
 REARM_CONFIRMATION = "REARM"
@@ -90,7 +96,7 @@ RESET_IN_ALARM_MODES = ("separate", "allow", "gated")
 _LATCHED_STATES = (MachineState.FAULT, MachineState.SAFE_STOP)
 
 # Refused while the server announces a global stop (when the bridge follows it): a resume moves the machine, a job asks for work (an abort is let through).
-MOVING_VERBS = frozenset({"cmd/cycle_start_resume", "cmd/reset_rearm"})
+MOVING_VERBS = frozenset({"cmd/cycle_start_resume", "cmd/resume", "cmd/reset_rearm"})
 GLOBAL_STOP_ENVIRONMENT_NAME = "CNC"
 
 _LOG = logging.getLogger(__name__)
@@ -308,7 +314,19 @@ class CncMqttBridge:
             _LOG.exception("could not handle %s", topic)
             return _refusal(suffix, f"the command could not be handled: {type(error).__name__}")
 
+    def _common_verb(self, suffix: str, payload: bytes) -> list[MqttPublish]:
+        """Runs the command behind a common name and answers on the topic of the name that was asked."""
+        action = COMMON_VERBS[suffix]
+        if suffix == "cmd/stop" and os.environ.get(STOP_ACTION_ENVIRONMENT, "").strip() == "soft_reset":
+            action = "cmd/soft_reset"
+        return [
+            MqttPublish(f"{TOPIC_PREFIX}{suffix}/result", publish.payload, publish.retain, publish.qos) if publish.topic == f"{TOPIC_PREFIX}{action}/result" else publish
+            for publish in self._dispatch(action, payload)
+        ]
+
     def _dispatch(self, suffix: str, payload: bytes) -> list[MqttPublish]:
+        if suffix in COMMON_VERBS:
+            return self._common_verb(suffix, payload)
         if suffix == "cmd/status":
             snapshot = self.refresh_status()
             now_ms = int(self._clock() * 1000)

@@ -98,8 +98,8 @@ class TopicTests(unittest.TestCase):
             self.assertEqual(b.handle_message(f"{TOPIC_PREFIX}{verb}", b"{}", retained=True), [], verb)
         self.assertEqual(wire.written, [])
 
-    def test_the_stop_verbs_are_the_two_that_must_never_queue_behind_a_status_query(self):
-        self.assertEqual(STOP_VERBS, frozenset({"cmd/feed_hold", "cmd/soft_reset"}))
+    def test_the_stop_verbs_never_queue_behind_a_status_query(self):
+        self.assertEqual(STOP_VERBS, frozenset({"cmd/feed_hold", "cmd/soft_reset", "cmd/stop", "cmd/pause"}))
 
 
 class FeedHoldConfirmationTests(unittest.TestCase):
