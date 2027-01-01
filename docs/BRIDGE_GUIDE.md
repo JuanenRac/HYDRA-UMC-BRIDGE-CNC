@@ -96,6 +96,10 @@ While the last announcement says `SAFE_STOP`, says anything but `READY`, or cann
 
 The retained `state` carries `observed_at`, but nothing refreshes it between two commands. With `HYDRA_UMC_CNC_HEARTBEAT_S` set to a number of seconds (1 to 3600; unset, empty, zero, negative or not a number mean off, the default) the bridge reads its state that often and publishes it the same way `cmd/status` does, so a consumer can tell a live bridge from a stale retained message. The reading takes the same lock as a command, so it never interleaves with one. A reading that fails is logged and the next one is tried. Simulator and fake-client evidence only.
 
+## Signed commands
+
+Off by default. With `HYDRA_UMC_CNC_SIGNED_COMMANDS=yes` every `cmd/job` (an ABORT too) must carry a signature and an expiry, as `docs/BRIDGE_CONTRACT.md` of HYDRA-UMC-SDK describes; the key is in `HYDRA_UMC_CNC_COMMAND_KEY_FILE` (at least 32 characters, mode 600), and `HYDRA_UMC_CNC_COMMAND_MAX_SKEW_MS` and `HYDRA_UMC_CNC_COMMAND_MAX_EXPIRES_MS` set the limits. Without a usable key the bridge does not start. Whoever sends jobs has to sign them before this is switched on.
+
 ## Hardware acceptance gate
 
 Identify the controller and interface, bind evidence to that controller, validate E-STOP/door signals independently, test stale/offline behavior, conduct dry auxiliary-cell trials and complete HIL before relying on the command path (feed hold, soft reset, cycle start/resume) that already exists. The native CNC controller remains authoritative.
