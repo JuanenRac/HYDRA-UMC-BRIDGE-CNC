@@ -61,6 +61,7 @@ from typing import Callable
 from hydra_umc_sdk.bridge_contract import CellState, JobPhase, MachineState, decision_to_dict
 from hydra_umc_sdk.bridge_contract import BridgeJob
 from hydra_umc_sdk.job_intake import IdempotencyStore, JobIntake
+from hydra_umc_sdk.signed_commands import CommandVerifier
 from hydra_umc_sdk.serial_link import RealtimeCommandResult
 from hydra_umc_sdk.bridge_transport import MessageDispatcher as SharedMessageDispatcher
 from hydra_umc_sdk.bridge_transport import BridgeHardening, hardening_from_environment
@@ -199,7 +200,7 @@ class CncMqttBridge:
         self._idempotency = idempotency
         # what arrives as a job goes through the shared intake: a malformed one is refused and a repeated key is answered from the store
         consult = in_doubt_consult if in_doubt_consult is not None else os.environ.get(IN_DOUBT_CONSULT_ENVIRONMENT, "").strip() == "1"
-        self._intake = JobIntake(idempotency, in_doubt_policy="consult" if consult else "refuse", status_query=self._report_for_job_in_doubt)
+        self._intake = JobIntake(idempotency, CommandVerifier.from_environment("CNC"), in_doubt_policy="consult" if consult else "refuse", status_query=self._report_for_job_in_doubt)
         self._connection = connection
         self._estop = estop
         self._door_closed = door_closed
@@ -471,7 +472,9 @@ class CncMqttBridge:
         except (json.JSONDecodeError, UnicodeDecodeError) as error:
             decision = {"allowed": False, "reason": f"malformed job payload: {error}"}
             return MqttPublish(result_topic, json.dumps(decision), qos=RESULT_QOS)
-        intake = self._intake.accept(raw if isinstance(raw, dict) else {})
+        intake = self._intake.accept(raw if isinstance(raw, dict) else {}, topic=f"{TOPIC_PREFIX}cmd/job")
+        if intake.unsigned:
+            return MqttPublish(result_topic, json.dumps({"allowed": False, "reason": intake.reason}), qos=RESULT_QOS)
         if intake.job is None:
             reason = intake.reason.removeprefix("malformed job: ")
             return MqttPublish(result_topic, json.dumps({"allowed": False, "reason": f"malformed job payload: {reason}"}), qos=RESULT_QOS)
