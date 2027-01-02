@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Settings that never expired are refused:** `max_age_seconds` set to `inf` or `nan` (for the cell file or for a signal read from a file) now stops the service at load with a message; before, a reading of any age stayed valid. `debounce_ms` must be finite too.
+- **The answer to a job is never lost to the key store:** when the store of used keys cannot be written, `cmd/job`, ABORT included, is still answered and the failure is logged.
+- **The example configuration keeps the sender held:** `deploy/bridge-cnc.example.toml` now says `hold_sender_when = "unsafe"`, the default of the code; it said `never`, which removed that protection from whoever copied it.
+- **CNCjs after a cut:** the subscription to the serial port is asked for again on every reconnection, and the new `cncjs` extra installs the socket client.
+- Documentation: a `STOPPED` MTConnect execution is not idle, and the weekly run of the simulation bench no longer exists.
 - **A stop that arrives late still stops:** with signed commands on, an ABORT whose signature is good is acted on even after it has expired, and each one is logged as a warning that starts with `AUDIT`; any other expired job and a bad signature are refused as before. This comes with the SDK release 0.8.0.4: every reference to HYDRA-UMC-SDK in this repository names the tag v0.8.0.4. Tested with fakes, never with a machine.
 - **The signed commands switch is obeyed:** with `HYDRA_UMC_CNC_SIGNED_COMMANDS=yes` every `cmd/job` must be signed with the key in `HYDRA_UMC_CNC_COMMAND_KEY_FILE`, and without a usable key the bridge does not start. Before, the switch was accepted and unsigned jobs still ran. It stays off by default.
 - Repository structure: the number of automated tests shown in the tree and in the picture is the current one (422).

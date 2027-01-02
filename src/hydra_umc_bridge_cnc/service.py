@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import os
 import sys
 import threading
@@ -162,8 +163,9 @@ def _signal(parent: dict, name: str, levels: tuple[str, str]) -> SignalConfig:
     if unsafe not in ("high", "low"):
         # the safe level depends on the wiring and not on the code
         raise ConfigError(f"{where}.unsafe_level must be high or low (what the signal reads when {levels[0]})")
-    if config.max_age_seconds <= 0 or config.debounce_ms < 0:
-        raise ConfigError(f"{where}: max_age_seconds must be positive and debounce_ms must not be negative")
+    if not 0 < config.max_age_seconds < math.inf or not 0 <= config.debounce_ms < math.inf:
+        # "nan" and "inf" would make an old reading valid for ever
+        raise ConfigError(f"{where}: max_age_seconds must be positive and finite and debounce_ms must not be negative or infinite")
     if source == "gpio" and (not config.chip or config.line is None or config.line < 0):
         raise ConfigError(f"{where}: a gpio source needs chip and line")
     if source == "file" and not config.path:
@@ -241,8 +243,8 @@ def parse_config(data: dict) -> ServiceConfig:
     cell = CellStateConfig(source, value, _kind(cell_table, "path", str, "cell_state"), _kind(cell_table, "max_age_seconds", float, "cell_state", 30.0))
     if source == "file" and not cell.path:
         raise ConfigError("cell_state.path is required when the source is file")
-    if cell.max_age_seconds <= 0:
-        raise ConfigError("cell_state.max_age_seconds must be positive")
+    if not 0 < cell.max_age_seconds < math.inf:
+        raise ConfigError("cell_state.max_age_seconds must be positive and finite")
 
     gate_table = _table(data, "gate")
     _only(gate_table, {"spindle", "reset_in_alarm"}, "gate")

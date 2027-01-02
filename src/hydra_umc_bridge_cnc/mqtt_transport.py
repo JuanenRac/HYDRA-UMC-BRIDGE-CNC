@@ -481,7 +481,7 @@ class CncMqttBridge:
         job = intake.job
         key = job.idempotency_key
         if intake.duplicate:
-            stored = self._idempotency.recall(key) if self._idempotency is not None else None
+            stored = self._intake.recall(key)
             if stored is None and intake.in_doubt:
                 stored = self._intake.resolve_in_doubt(job)
             fallback = {"allowed": False, "reason": "this idempotency_key was already handled"}
@@ -507,8 +507,7 @@ class CncMqttBridge:
             return self._answer(key, MqttPublish(result_topic, json.dumps(failure), qos=RESULT_QOS))
 
     def _answer(self, key: str, publish: MqttPublish) -> MqttPublish:
-        if self._idempotency is not None:
-            self._idempotency.remember(key, publish.payload)
+        self._intake.remember(key, publish.payload)  # a store that fails is logged, never a lost answer
         return publish
 
 
