@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - Documentation: the server now announces the global stop as it comes (`HYDRA_UMC_SAFETY_PUBLISH_STOP=0` turns that off), while its MQTT bridge is on (off by default).
+- The project manifest now says that the bridge has been tried on a bench.
 - **Obeying the global stop is now the factory setting:** the bridge follows the announcement of the server without being asked; `HYDRA_UMC_CNC_GLOBAL_STOP` set to `0`, `false`, `no` or `off` switches it off. In the service file `[global_stop] enabled` is `true` when not given and in the example; a file that says `enabled = false` keeps it off. Where no stop is announced nothing is refused (unless the strict switch is on); a warning in the log says the state of the stop is unknown. With the access list of the broker on, allow the user of the bridge to subscribe to `hydra/swarm/safety/estop`. Not tried with a real machine.
 - **Settings that never expired are refused:** `max_age_seconds` set to `inf` or `nan` (for the cell file or for a signal read from a file) now stops the service at load with a message; before, a reading of any age stayed valid. `debounce_ms` must be finite too.
 - **The answer to a job is never lost to the key store:** when the store of used keys cannot be written, `cmd/job`, ABORT included, is still answered and the failure is logged.
