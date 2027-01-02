@@ -207,7 +207,12 @@ def open_cncjs(url: str, port: str, *, token: str | None = None, max_age_seconds
     client.connect(url + query)
     link = CncjsController(client, port, max_age_seconds=max_age_seconds)
     # attach to the port CNCjs already has open: this only subscribes to its broadcast, it does not open or reopen the port
-    client.emit("open", port, {"baudrate": 115200, "controllerType": "Grbl"})
+    def attach(*_: object) -> None:
+        client.emit("open", port, {"baudrate": 115200, "controllerType": "Grbl"})
+
+    attach()
+    # the client reconnects by itself after a cut, but CNCjs forgets the subscription: ask for it again on every later connection
+    client.on("connect", attach)
     return link
 
 
