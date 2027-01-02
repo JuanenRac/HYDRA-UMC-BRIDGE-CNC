@@ -133,7 +133,7 @@ flowchart LR
 * ✅ **噛み合うステータス応答、フェイルクローズドなシリアル、堅牢化したMQTTループ:** ステータス問い合わせは、すでに待っているものを捨て、`?` を送り、本物のステータスレポート(`<...>`)が届くまで読む。GRBLが頼まれなくても送るバナーや `ok`、`[MSG:...]`、`ALARM:n` によって、以後の問い合わせが毎回1応答ずつ遅れることはなくなった。USBデバイスの不在(またはリンク上のあらゆる障害)はブリッジを終了させず、フェイルクローズドで失敗し、ポートはDTRをアサートせずに開かれる。`cmd/feed_hold` はその後にコントローラーが報告した内容(`controller_state_after`、`confirmed`)を返し、`cmd/feed_hold` と `cmd/soft_reset` は専用レーンで動くため、ステータス問い合わせが遅らせることはない。大きすぎる(16 KiB超)・読めない・深くネストされたペイロードや想定外の障害には、結果トピックで拒否を返し、ループは決して終了しない。`cmd/job` の応答には `"mode": "gate-only"` が付き、そこを通したABORTは何も停止していないことを明示する。状態には `observed_at` が含まれ、ブリッジはLast Will付きの `availability` トピックで自らを告知する。GRBLのシリアルポートは1つだけである。このブリッジが保持している間は、どのG-codeセンダーもそれを使えない(`docs/BRIDGE_GUIDE.md` を参照)。*(実装済み、`tests/test_hardening.py` でテスト済み)*
 * ✅ **共有の受け付けを通るジョブ:** 不正な形式のジョブと繰り返された `idempotency_key` の確認は、このブリッジ独自のコードではなく SDK の `JobIntake` が行います(キーに `job:` の接頭辞は付かなくなりました)。
 * ✅ **要求と結びつく応答:** JSON オブジェクトであるコマンドのペイロードには `request_id`(英数字と `.`、`_`、`:`、`-` からなる 64 文字までの単純なトークン)を付けられ、そのメッセージに対してブリッジが発行するすべての結果(繰り返された冪等キーのために保存された結果も含む)がそれを返します。状態トピックは変わりません。
-* ✅ **グローバル停止に従う（既定ではオフ）:** `HYDRA_UMC_CNC_GLOBAL_STOP=1` で、ブリッジは `hydra/swarm/safety/estop` のサーバーの保持通知を読みます。それが `SAFE_STOP` の間、または読み取れない間は、理由を付けて次を拒否します：再開とジョブ（中止は通す）。停止と読み取り専用の要求は動き続け、拒否を解くのは `READY` だけです。*（実装済み、実際のブローカーに対してテスト済み。実際のサーバーでは未実行）*
+* ✅ **グローバル停止に従う（出荷時はオン）:** `HYDRA_UMC_CNC_GLOBAL_STOP` が `0`、`false`、`no`、`off` のいずれでもない限り、ブリッジは `hydra/swarm/safety/estop` のサーバーの保持通知を読みます。それが `SAFE_STOP` の間、または読み取れない間は、理由を付けて次を拒否します：再開とジョブ（中止は通す）。停止と読み取り専用の要求は動き続け、拒否を解くのは `READY` だけです。*（実装済み、実際のブローカーに対してテスト済み。実際のサーバーでは未実行）* サーバーは自身のスイッチがオンのときだけ停止を通知します（既定ではオフ）。通知がなければ何も拒否されません（厳格モードを除く）。ブローカーのアクセスリストを使う場合は、このブリッジのユーザーに `hydra/swarm/safety/estop` の購読も許可してください。実機では試していません。
 
 ## 🔒 セキュリティと安全
 
@@ -172,7 +172,7 @@ flowchart LR
 | `HYDRA_UMC_CNC_SPINDLE_GATE` | `when_known` | `off`・`when_known`・`required` のいずれか。未設定や未知の値は `when_known` と同じです |
 | `HYDRA_UMC_CNC_MTCONNECT` | オフ | `1` で MTConnect の観測値を `hydra/bridges/cnc/mtconnect` に公開します |
 | `HYDRA_UMC_CNC_IN_DOUBT_CONSULT` | オフ | `1` にすると、最初の試行が応答を残さなかった再送のジョブキーを拒否せず、コントローラーが現在報告している状態で応答します。ジョブが再実行されることはありません |
-| `HYDRA_UMC_CNC_GLOBAL_STOP` | オフ | `1` でサーバーのグローバル停止に従います。保持トピック `hydra/swarm/safety/estop` の最新の通知が `SAFE_STOP`（または読み取れない）の間、ブリッジは理由を付けて次を拒否します：再開とジョブ（中止は通す）。解除は `READY` のみです。`HYDRA_UMC_CNC_GLOBAL_STOP_TOPIC` でトピックを変更でき、`HYDRA_UMC_CNC_GLOBAL_STOP_STRICT=1` は最初の通知が届くまでも拒否します |
+| `HYDRA_UMC_CNC_GLOBAL_STOP` | オン | `0`、`false`、`no`、`off` でオフにします。オンのときはサーバーのグローバル停止に従います。保持トピック `hydra/swarm/safety/estop` の最新の通知が `SAFE_STOP`（または読み取れない）の間、ブリッジは理由を付けて次を拒否します：再開とジョブ（中止は通す）。解除は `READY` のみです。`HYDRA_UMC_CNC_GLOBAL_STOP_TOPIC` でトピックを変更でき、`HYDRA_UMC_CNC_GLOBAL_STOP_STRICT=1` は最初の通知が届くまでも拒否します |
 | `HYDRA_MQTT_USERNAME` | なし | MQTT のユーザー名。ブローカーはクライアント ID のプレフィックスに結び付けます |
 | `HYDRA_MQTT_PASSWORD` | なし | パスワード。ユーザー名と一緒にのみ有効です |
 | `HYDRA_MQTT_PASSWORD_FILE` | なし | ファイルから読むパスワード（Docker や systemd のシークレット）。`HYDRA_MQTT_PASSWORD` があれば無視されます |
