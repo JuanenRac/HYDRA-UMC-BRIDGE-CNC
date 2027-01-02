@@ -169,14 +169,14 @@
         {
           "name": "tests/",
           "desc": {
-            "en": "419 tests, with a hand-written GRBL emulator",
-            "es": "419 pruebas, con un emulador GRBL escrito a mano",
-            "de": "419 Tests, mit einem handgeschriebenen GRBL-Emulator",
-            "fr": "419 tests, avec un émulateur GRBL écrit à la main",
-            "it": "419 test, con un emulatore GRBL scritto a mano",
-            "ja": "419 件（手書きの GRBL エミュレーター付き）",
-            "zh": "419 项测试（含手写 GRBL 模拟器）",
-            "pt": "419 testes, com um emulador GRBL escrito à mão"
+            "en": "422 tests, with a hand-written GRBL emulator",
+            "es": "422 pruebas, con un emulador GRBL escrito a mano",
+            "de": "422 Tests, mit einem handgeschriebenen GRBL-Emulator",
+            "fr": "422 tests, avec un émulateur GRBL écrit à la main",
+            "it": "422 test, con un emulatore GRBL scritto a mano",
+            "ja": "422 件（手書きの GRBL エミュレーター付き）",
+            "zh": "422 项测试（含手写 GRBL 模拟器）",
+            "pt": "422 testes, com um emulador GRBL escrito à mão"
           }
         },
         {
