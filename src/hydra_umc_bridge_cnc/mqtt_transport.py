@@ -49,6 +49,7 @@ are answered with a refusal on the result topic; they never end the loop.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
@@ -69,7 +70,7 @@ from hydra_umc_sdk.bridge_transport import MqttPublish, connect_with_retry, open
 
 from .cell import CncCellBridge, CncSnapshot, spindle_gate_from_environment
 from .controller import ControllerLink, GrblController
-from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, follow_on_connect
+from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, follow_on_connect, settings_from_environment
 from .heartbeat import StateHeartbeat, interval_from_environment
 from .mtconnect_publish import DEFAULT_DEVICE, observations_payload
 from .serial_transport import SerialLike
@@ -99,6 +100,15 @@ _LATCHED_STATES = (MachineState.FAULT, MachineState.SAFE_STOP)
 # Refused while the server announces a global stop (when the bridge follows it): a resume moves the machine, a job asks for work (an abort is let through).
 MOVING_VERBS = frozenset({"cmd/cycle_start_resume", "cmd/resume", "cmd/reset_rearm"})
 GLOBAL_STOP_ENVIRONMENT_NAME = "CNC"
+
+# Obeying the global stop is the factory setting: a host switches it off with one of these words in HYDRA_UMC_CNC_GLOBAL_STOP.
+GLOBAL_STOP_OFF_WORDS = frozenset({"0", "false", "no", "off"})
+
+
+def global_stop_settings_from_environment() -> GlobalStopSettings:
+    """The `HYDRA_UMC_CNC_GLOBAL_STOP*` switches of the host, with the stop obeyed unless the first one says 0, false, no or off."""
+    value = os.environ.get(f"HYDRA_UMC_{GLOBAL_STOP_ENVIRONMENT_NAME}_GLOBAL_STOP", "").strip().lower()
+    return dataclasses.replace(settings_from_environment(GLOBAL_STOP_ENVIRONMENT_NAME), enabled=value not in GLOBAL_STOP_OFF_WORDS)
 
 _LOG = logging.getLogger(__name__)
 
@@ -188,7 +198,7 @@ class CncMqttBridge:
         phases in which an arm reaches into the machine (see ``CncCellBridge``); when it is not given, it is read from
         ``HYDRA_UMC_CNC_SPINDLE_GATE`` (default ``when_known``). ``mtconnect`` switches on the retained MTConnect observations
         topic; when it is not given, it follows ``HYDRA_UMC_CNC_MTCONNECT=1`` (default off). ``global_stop`` makes the bridge follow the global stop announced by the server (see
-        ``global_stop.py``); when it is not given it follows ``HYDRA_UMC_CNC_GLOBAL_STOP=1`` (default off: nothing changes). ``in_doubt_consult`` makes a repeated job key whose first attempt left no
+        ``global_stop.py``); when it is not given it is followed unless ``HYDRA_UMC_CNC_GLOBAL_STOP`` says 0, false, no or off. ``in_doubt_consult`` makes a repeated job key whose first attempt left no
         answer be answered with what the controller reports now instead of a plain refusal; when it is not given it follows
         ``HYDRA_UMC_CNC_IN_DOUBT_CONSULT=1`` (default off). The job is never evaluated or sent again either way."""
 
@@ -221,7 +231,7 @@ class CncMqttBridge:
         elif global_stop is not None:
             self.global_stop = GlobalStopGuard(global_stop)
         else:
-            self.global_stop = GlobalStopGuard.from_environment(GLOBAL_STOP_ENVIRONMENT_NAME)
+            self.global_stop = GlobalStopGuard(global_stop_settings_from_environment())
 
     def refresh_status(self) -> CncSnapshot:
         """Query real GRBL status now.

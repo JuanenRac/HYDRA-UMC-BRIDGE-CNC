@@ -133,7 +133,7 @@ flowchart LR
 * ✅ **对齐的状态回复、故障安全的串口、加固的 MQTT 循环:** 状态查询会丢弃已在等待的内容,发送 `?`,并一直读取到真正的状态报告(`<...>`)到达:GRBL 未经询问发出的启动横幅、`ok`、`[MSG:...]` 和 `ALARM:n` 不再让之后的每次查询都落后一条回复;缺少 USB 设备(或链路上的任何故障)会以故障安全方式失败,而不是让桥接结束,并且打开端口时不会拉高 DTR;`cmd/feed_hold` 会报告控制器随后的反馈(`controller_state_after`、`confirmed`),`cmd/feed_hold` 和 `cmd/soft_reset` 在独立通道上运行,因此状态查询绝不会拖延它们;过大(超过 16 KiB)、无法读取或深度嵌套的负载以及任何意外故障,都会在结果主题上得到拒绝回复,绝不会终止循环;`cmd/job` 的回复带有 `"mode": "gate-only"`,通过它发出的 ABORT 会说明没有停止任何东西;状态带有 `observed_at`,桥接在带遗嘱(Last Will)的 `availability` 主题上宣告自己。GRBL 只有一个串口:本桥接占用它期间,任何 G-code 发送器都无法使用它(参见 `docs/BRIDGE_GUIDE.md`)。*(已实现,在 `tests/test_hardening.py` 中测试)*
 * ✅ **作业经由共享的受理环节:** 对格式错误的作业和重复的 `idempotency_key` 的检查，由 SDK 的 `JobIntake` 完成，而不是此桥接自己的代码(键不再带 `job:` 前缀)。
 * ✅ **与请求对应的响应:** 作为 JSON 对象的命令负载可以带一个 `request_id`(最长 64 个字符的普通令牌:字母、数字、`.`、`_`、`:`、`-`)，桥接为该消息发布的每个结果都会带回它，包括为重复幂等键保存的结果。状态主题不变。
-* ✅ **跟随全局停止（默认关闭）:** 设置 `HYDRA_UMC_CNC_GLOBAL_STOP=1` 后，桥接读取服务器在 `hydra/swarm/safety/estop` 上的保留通知；通知为 `SAFE_STOP` 或无法读取时，它会带原因拒绝：恢复和任务（中止放行）。停止命令和只读请求照常工作，只有 `READY` 才能解除拒绝。*（已实现，已对真实代理测试；从未与真实服务器一起运行）*
+* ✅ **跟随全局停止（出厂默认开启）:** 除非 `HYDRA_UMC_CNC_GLOBAL_STOP` 设为 `0`、`false`、`no` 或 `off`，桥接读取服务器在 `hydra/swarm/safety/estop` 上的保留通知；通知为 `SAFE_STOP` 或无法读取时，它会带原因拒绝：恢复和任务（中止放行）。停止命令和只读请求照常工作，只有 `READY` 才能解除拒绝。*（已实现，已对真实代理测试；从未与真实服务器一起运行）*服务器只有在自身的开关打开时才发布停止（默认关闭），因此没有任何发布时不会拒绝任何内容（严格模式除外）。启用代理的访问列表时，还必须允许本桥接的用户订阅 `hydra/swarm/safety/estop`。尚未在真实机器上试过。
 
 ## 🔒 安全与防护
 
@@ -172,7 +172,7 @@ flowchart LR
 | `HYDRA_UMC_CNC_SPINDLE_GATE` | `when_known` | `off`、`when_known` 或 `required`；未设置或未知值等同于 `when_known` |
 | `HYDRA_UMC_CNC_MTCONNECT` | 关闭 | `1` 会把 MTConnect 观测值发布到 `hydra/bridges/cnc/mtconnect` |
 | `HYDRA_UMC_CNC_IN_DOUBT_CONSULT` | 关闭 | `1` 时，对首次尝试未留下应答的重复任务键，不再直接拒绝，而是用控制器当前上报的状态作答；任务绝不会被再次执行 |
-| `HYDRA_UMC_CNC_GLOBAL_STOP` | 关闭 | `1` 跟随服务器的全局停止：只要保留主题 `hydra/swarm/safety/estop` 上最新的通知是 `SAFE_STOP`（或无法读取），桥接就会带原因拒绝：恢复和任务（中止放行）；只有 `READY` 才能解除。`HYDRA_UMC_CNC_GLOBAL_STOP_TOPIC` 可更改主题，`HYDRA_UMC_CNC_GLOBAL_STOP_STRICT=1` 会在收到第一条通知之前也拒绝 |
+| `HYDRA_UMC_CNC_GLOBAL_STOP` | 开启 | `0`、`false`、`no` 或 `off` 可关闭。开启时跟随服务器的全局停止：只要保留主题 `hydra/swarm/safety/estop` 上最新的通知是 `SAFE_STOP`（或无法读取），桥接就会带原因拒绝：恢复和任务（中止放行）；只有 `READY` 才能解除。`HYDRA_UMC_CNC_GLOBAL_STOP_TOPIC` 可更改主题，`HYDRA_UMC_CNC_GLOBAL_STOP_STRICT=1` 会在收到第一条通知之前也拒绝 |
 | `HYDRA_MQTT_USERNAME` | 无 | MQTT 用户名；代理将其绑定到客户端 ID 前缀 |
 | `HYDRA_MQTT_PASSWORD` | 无 | 密码；只能与用户名一起使用 |
 | `HYDRA_MQTT_PASSWORD_FILE` | 无 | 从文件读取的密码（Docker 或 systemd 机密）；设置了 `HYDRA_MQTT_PASSWORD` 时忽略 |

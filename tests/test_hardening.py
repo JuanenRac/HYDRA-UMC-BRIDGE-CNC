@@ -426,7 +426,7 @@ class RunForeverTests(unittest.TestCase):
         self.assertEqual(client.will, (AVAILABILITY_TOPIC, "offline", 1, True))
         client.on_connect(client, None, {}, types.SimpleNamespace(is_failure=False), None)
         self.assertIn((AVAILABILITY_TOPIC, "online", 1, True), client.published)
-        self.assertEqual(client.subscribed, [f"{TOPIC_PREFIX}cmd/#"])
+        self.assertEqual(client.subscribed, ["hydra/swarm/safety/estop", f"{TOPIC_PREFIX}cmd/#"])
         self.assertEqual(client.reconnect, (1, 30))
 
     def test_a_refused_connection_does_not_announce_the_bridge_online(self):
